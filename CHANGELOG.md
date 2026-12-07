@@ -1,3 +1,7 @@
+## [Unreleased]
+
+- Added `Allgood.run_checks`, which runs the configured checks outside a request and returns the same results the healthcheck page shows. The page now calls it too.
+
 ## [0.3.1] - 2026-10-21
 
 - Fixed checks declared with a literal falsy condition, like `check "...", if: false`. The `if:` option was ignored when its value was `false` or `nil`, so those checks ran instead of being skipped. They are now skipped, as the option says.
