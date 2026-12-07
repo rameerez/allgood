@@ -210,6 +210,15 @@ Important notes:
 - The error state persists between rate-limited runs
 - Rate-limited checks show clear feedback about remaining runs and next reset time
 
+### Run checks from your own code
+
+`Allgood.run_checks` runs the same checks outside a request, for a rake task, a background job or a console. It returns one hash per check, the same ones the JSON response lists, and honors rate limits, timeouts and cached results the same way the page does:
+
+```ruby
+results = Allgood.run_checks
+results.reject { |check| check[:success] }.each { |check| puts "#{check[:name]}: #{check[:message]}" }
+```
+
 When a check is skipped due to its conditions not being met, it will appear in the healthcheck page with a skip emoji (⏭️) and a clear explanation of why it was skipped.
 
 ![Example dashboard of the Allgood health check page with skipped checks](allgood_skipped.webp)
