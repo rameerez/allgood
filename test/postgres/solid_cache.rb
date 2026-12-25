@@ -43,6 +43,9 @@ RateTestApp.initialize!
 raise "test database required" unless ActiveRecord::Base.connection_db_config.database == "allgood_rate_limit_test"
 unless SolidCache::Entry.table_exists?
   load Gem.loaded_specs.fetch("solid_cache").full_gem_path + "/lib/generators/solid_cache/install/templates/db/cache_schema.rb"
+  # The initial table check ran on the cache pool. The primary pool just
+  # created the index that Solid Cache needs for its first upsert.
+  SolidCache::Entry.reset_column_information
 end
 
 class SolidCacheRateTest < Minitest::Test
