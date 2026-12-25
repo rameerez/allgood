@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- The example configuration now registers without downloading a remote photo. Its image checks generate a JPEG locally on demand, compare uploaded and downloaded bytes, and clean up their files.
+
 ## [0.4.1] - 2026-12-25
 
 - Fixed daily limits expiring after one hour and failed checks that could never retry in the memory fallback. Each check now uses its actual local hour or day and keeps late results in their original period.

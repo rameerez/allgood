@@ -101,7 +101,7 @@ Both capacity checks are optional. `disk_percent` reads the percentage from POSI
 
 If a command is missing, exits unsuccessfully or returns an unreadable sample, the check fails with a short message. The response omits command output and paths. These tools report the filesystem and memory visible to the app. Check write permissions, user quotas and container limits separately.
 
-I've also added an example [`config/allgood.rb`](examples/allgood.rb) file in the `examples` folder, with very comprehensive checks for a Rails 8+ app, that you can use as a starting point.
+The [example `config/allgood.rb`](examples/allgood.rb) contains checks for a Rails 8+ app. Choose the ones your application needs. Its image checks use ruby-vips and libvips to generate a JPEG locally. Registering the checks at boot needs no image library or network connection.
 
 > [!IMPORTANT]
 > Make sure you restart the Rails server (`bin/rails s`) every time you modify the `config/allgood.rb` file for the changes to apply – the `allgood` config is only loaded once when the Rails server starts.
