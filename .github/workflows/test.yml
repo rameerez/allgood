@@ -13,6 +13,36 @@ on:
       - "LICENSE.txt"
 
 jobs:
+  solid_cache:
+    name: Solid Cache on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: allgood_rate_limit_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d allgood_rate_limit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/solid_cache.gemfile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - run: bundle exec ruby test/postgres/solid_cache.rb
+
   # Main test suite - tests Ruby versions and Rails compatibility
   test:
     runs-on: ubuntu-latest

@@ -80,47 +80,14 @@ module Allgood
     end
 
     def should_run_check?(check)
-      return true unless check[:rate]
+      rate = check[:rate]
+      return true unless rate
 
-      cache_key = "allgood:last_run:#{check[:name].parameterize}"
-      runs_key = "allgood:runs_count:#{check[:name].parameterize}:#{current_period(check[:rate])}"
-      error_key = "allgood:error:#{check[:name].parameterize}"
-      last_result_key = "allgood:last_result:#{check[:name].parameterize}"
-
-      last_run = Allgood::CacheStore.instance.read(cache_key)
-      period_runs = Allgood::CacheStore.instance.read(runs_key).to_i
-      last_result = Allgood::CacheStore.instance.read(last_result_key)
-
-      current_period_key = current_period(check[:rate])
-      stored_period = Allgood::CacheStore.instance.read("allgood:current_period:#{check[:name].parameterize}")
-
-      # If we're in a new period, reset the counter
-      if stored_period != current_period_key
-        period_runs = 0
-        Allgood::CacheStore.instance.write("allgood:current_period:#{check[:name].parameterize}", current_period_key)
-        Allgood::CacheStore.instance.write(runs_key, 0)
-      end
-
-      # If there's an error, wait until next period
-      if previous_error = Allgood::CacheStore.instance.read(error_key)
-        next_period = next_period_start(check[:rate])
-        rate_info = "Rate limited (#{period_runs}/#{check[:rate][:max_runs]} runs this #{check[:rate][:period]})"
-        check[:skip_reason] = "#{rate_info}. Waiting until #{next_period.strftime('%H:%M:%S %Z')} to retry failed check"
-        return false
-      end
-
-      # If we haven't exceeded the max runs for this period
-      if period_runs < check[:rate][:max_runs]
-        Allgood::CacheStore.instance.write(cache_key, Time.current)
-        Allgood::CacheStore.instance.write(runs_key, period_runs + 1)
-        true
-      else
-        next_period = next_period_start(check[:rate])
-        rate_info = "Rate limited (#{period_runs}/#{check[:rate][:max_runs]} runs this #{check[:rate][:period]})"
-        next_run = "Next check at #{next_period.strftime('%H:%M:%S %Z')}"
-        check[:skip_reason] = "#{rate_info}. #{next_run}"
-        false
-      end
+      now = Time.current
+      window = RateWindow.new(check, current_period(rate, now), next_period_start(rate, now), now)
+      check[:window] = window
+      check[:skip_reason] = window.skip_reason
+      check[:skip_reason].nil?
     end
 
     private
@@ -141,30 +108,16 @@ module Allgood
       end
     end
 
-    def current_period(rate)
-      case rate[:period]
-      when 'day'
-        Time.current.strftime('%Y-%m-%d')
-      when 'hour'
-        Time.current.strftime('%Y-%m-%d-%H')
-      end
+    def current_period(rate, now = Time.current)
+      now.strftime(rate[:period] == "day" ? "%Y-%m-%d" : "%Y-%m-%d-%H")
     end
 
-    def new_period?(last_run, rate)
+    def next_period_start(rate, now = Time.current)
       case rate[:period]
       when 'day'
-        !last_run.to_date.equal?(Time.current.to_date)
+        now.tomorrow.beginning_of_day
       when 'hour'
-        last_run.strftime('%Y-%m-%d-%H') != Time.current.strftime('%Y-%m-%d-%H')
-      end
-    end
-
-    def next_period_start(rate)
-      case rate[:period]
-      when 'day'
-        Time.current.beginning_of_day + 1.day
-      when 'hour'
-        Time.current.beginning_of_hour + 1.hour
+        now.beginning_of_hour + 1.hour
       else
         raise ArgumentError, "Unsupported period: #{rate[:period]}"
       end

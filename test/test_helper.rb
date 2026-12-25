@@ -18,7 +18,6 @@ require "nokogiri"
 
 # Define host app ApplicationController for engine to inherit from
 class ApplicationController < ActionController::Base
-  include ActionView::Helpers::DateHelper
 end
 
 require "allgood"
