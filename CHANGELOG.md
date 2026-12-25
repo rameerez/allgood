@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 - Added optional `Allgood::HostCapacity.disk_percent(path = "/")` and `memory_percent` helpers for POSIX disks and Linux memory. The examples now fail when a measurement is unavailable. Apps using an earlier example can replace the shell pipelines in `config/allgood.rb` with the new helpers.
 
 ## [0.3.1] - 2026-10-21
