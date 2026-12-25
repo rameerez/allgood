@@ -89,15 +89,17 @@ check "Database migrations are up to date" do
 end
 
 check "Disk space usage is below 90%" do
-  usage = `df -h / | tail -1 | awk '{print $5}' | sed 's/%//'`.to_i
-  expect(usage).to_be_less_than(90)
+  expect(Allgood::HostCapacity.disk_percent).to_be_less_than(90)
 end
 
-check "Memory usage is below 90%" do
-  usage = `free | grep Mem | awk '{print $3/$2 * 100.0}' | cut -d. -f1`.to_i
-  expect(usage).to_be_less_than(90)
+check "Memory usage is below 90%", if: RUBY_PLATFORM.include?("linux") do
+  expect(Allgood::HostCapacity.memory_percent).to_be_less_than(90)
 end
 ```
+
+Both capacity checks are optional. `disk_percent` reads the percentage from POSIX `df -P` for `/`. To monitor another mount, pass an existing path such as `Allgood::HostCapacity.disk_percent(Rails.root.join("storage"))`. `memory_percent` uses Linux `free` and rounds the used share of physical memory down to a whole percent.
+
+If a command is missing, exits unsuccessfully or returns an unreadable sample, the check fails with a short message. The response omits command output and paths. These tools report the filesystem and memory visible to the app. Check write permissions, user quotas and container limits separately.
 
 I've also added an example [`config/allgood.rb`](examples/allgood.rb) file in the `examples` folder, with very comprehensive checks for a Rails 8+ app, that you can use as a starting point.
 

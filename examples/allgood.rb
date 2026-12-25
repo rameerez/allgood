@@ -190,13 +190,12 @@ end
 # --- SYSTEM ---
 
 check "Disk space usage is below 90%", only: :production do
-  usage = `df -h / | tail -1 | awk '{print $5}' | sed 's/%//'`.to_i
-  expect(usage).to_be_less_than(90)
+  # Pass a path to disk_percent to check another mount.
+  expect(Allgood::HostCapacity.disk_percent).to_be_less_than(90)
 end
 
-check "Memory usage is below 90%", only: :production do
-  usage = `free | grep Mem | awk '{print $3/$2 * 100.0}' | cut -d. -f1`.to_i
-  expect(usage).to_be_less_than(90)
+check "Memory usage is below 90%", only: :production, if: RUBY_PLATFORM.include?("linux") do
+  expect(Allgood::HostCapacity.memory_percent).to_be_less_than(90)
 end
 
 # --- SITEMAP ---
