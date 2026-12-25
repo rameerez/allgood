@@ -279,7 +279,7 @@ class RealWorldShellCommandTest < Minitest::Test
   end
 
   # ==========================================================================
-  # Shell command execution via backticks (from examples lines 47-48, 188, 193)
+  # Shell command execution via backticks
   # ==========================================================================
 
   def test_backtick_command_execution
@@ -295,8 +295,7 @@ class RealWorldShellCommandTest < Minitest::Test
 
   def test_backtick_command_with_pipe
     @config.check("Piped command") do
-      # Simulating: df -h / | tail -1 | awk '{print $5}' | sed 's/%//'
-      # We'll use a simpler cross-platform example
+      # Use a fixed value so the test is independent of host capacity.
       output = `echo "50" | cat`
       usage = output.to_i
       expect(usage).to_be_less_than(90)

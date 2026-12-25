@@ -1,4 +1,8 @@
 module Allgood
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+
+  module HostCapacity
+    def self.disk_percent: (?path) -> Integer
+    def self.memory_percent: () -> Integer
+  end
 end
