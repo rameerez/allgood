@@ -1,5 +1,12 @@
-require 'open-uri'
-TEST_IMAGE = URI.open("https://picsum.photos/id/237/536/354").read
+require "stringio"
+
+# Register checks offline. Generate a small JPEG only when an image check runs.
+probe_jpeg = lambda do
+  require "vips"
+  Vips::Image.black(536, 354, bands: 3).write_to_buffer(".jpg")
+rescue LoadError
+  raise Allgood::Error, "The image checks require ruby-vips and libvips"
+end
 
 # --- ACTIVE RECORD ---
 
@@ -62,7 +69,7 @@ end
 check "Vips can perform operations on images" do
   throw "ImageProcessing::Vips is not available" if !ImageProcessing::Vips.present? # Need this line to load `Vips`
 
-  image = Vips::Image.new_from_buffer(TEST_IMAGE, "")
+  image = Vips::Image.new_from_buffer(probe_jpeg.call, "")
   processed_image = image
     .gaussblur(10)                   # Apply Gaussian blur with sigma 10
     .linear([1.2], [0])              # Increase brightness
@@ -79,13 +86,15 @@ end
 
 check "ImageProcessing can perform operations on images" do
   image_processing_image = ImageProcessing::Vips
-    .source(Vips::Image.new_from_buffer(TEST_IMAGE, ""))
+    .source(Vips::Image.new_from_buffer(probe_jpeg.call, ""))
     .resize_to_limit(123, 123)        # Resize to fit within 500x500
     .convert("webp")                  # Convert to webp format
     .call
   processed_image = Vips::Image.new_from_file(image_processing_image.path)
 
   make_sure processed_image.present? && processed_image.width == 123 && processed_image.get("vips-loader") == "webpload", "ImageProcessing can resize and convert to webp"
+ensure
+  image_processing_image&.close!
 end
 
 # --- ACTIVE STORAGE ---
@@ -110,11 +119,14 @@ check "Active Storage has a valid client configured" do
 end
 
 check "ActiveStorage can store images, retrieve them, and purge them" do
-  blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(TEST_IMAGE), filename: "allgood-test-image-#{Time.now.to_i}.jpg", content_type: "image/jpeg")
-  blob_key = blob.key
-  make_sure blob.persisted? && blob.service.exist?(blob_key)
-  blob.purge
-  make_sure !blob.service.exist?(blob_key), "Image needs to be successfully stored, retrieved, and purged from #{ActiveStorage::Blob.service.name} (#{ActiveStorage::Blob.service.class.name})"
+  jpeg = probe_jpeg.call
+  blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(jpeg), filename: "allgood-test-image.jpg", content_type: "image/jpeg")
+  begin
+    make_sure blob.persisted? && blob.download == jpeg, "Image upload and download must match"
+  ensure
+    blob.purge
+  end
+  make_sure !blob.service.exist?(blob.key), "The test image must be purged"
 end
 
 # --- CACHE ---
