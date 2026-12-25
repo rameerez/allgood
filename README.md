@@ -207,10 +207,11 @@ check "Analytics can be processed", run: "4 times per hour" do
 end
 ```
 
-Important notes:
-- Rate limits reset at the start of each period (hour/day)
-- The error state persists between rate-limited runs
-- Rate-limited checks show clear feedback about remaining runs and next reset time
+The allowance resets at the next local hour or midnight in the Rails time zone. A failed check stays red for the rest of that period. The first request in the next period tries again. If a check finishes late, its result belongs to the period when it started.
+
+Each distinct check name has its own allowance. Skipped checks display the last completed result. If the first request is still in flight and no further runs are available, the page returns 503 until a result is available.
+
+Use a shared cache with atomic counters to coordinate workers. The PostgreSQL test covers Solid Cache with one cache database. A null or unavailable cache falls back to one memory store per process. Simple read/write adapters can only coordinate threads within a process. Cache eviction, restarts or switching cache backends can reset allowances. Keep hard spending limits and idempotency at the API boundary.
 
 When a check is skipped due to its conditions not being met, it will appear in the healthcheck page with a skip emoji (⏭️) and a clear explanation of why it was skipped.
 
@@ -220,7 +221,13 @@ _Note: the `allgood` health check dashboard has an automatic dark mode, based on
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+Run `bin/setup` and `bundle exec rake test` for the main suite. The separate concurrent reservation test uses an empty local PostgreSQL database named `allgood_rate_limit_test` and the normal libpq connection variables.
+
+```sh
+export BUNDLE_GEMFILE=gemfiles/solid_cache.gemfile
+bundle install
+bundle exec ruby test/postgres/solid_cache.rb
+```
 
 To install this gem onto your local machine, run `bundle exec rake install`.
 

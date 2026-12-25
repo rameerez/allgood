@@ -13,6 +13,7 @@ class HealthcheckControllerTest < Minitest::Test
   def setup
     Allgood.instance_variable_set(:@configuration, nil)
     @config = Allgood.configuration
+    Allgood::CacheStore.instance.send(:initialize)
   end
 
   def text_content(html)
@@ -136,7 +137,7 @@ class HealthcheckControllerTest < Minitest::Test
     end
   end
 
-  def test_rate_limit_error_persists_across_periods_and_blocks_execution
+  def test_rate_limit_failure_stays_visible_until_the_next_window_retries
     travel_to Time.utc(2024, 12, 31, 23, 55, 0) do
       # Define a check that fails first time, then passes after midnight
       attempts = 0
@@ -155,15 +156,16 @@ class HealthcheckControllerTest < Minitest::Test
 
       # Subsequent run within same hour should be skipped due to previous error
       get "/"
-      assert last_response.ok? || last_response.status == 503
+      assert_equal 503, last_response.status
+      assert_equal 1, attempts
       assert_includes text_content(last_response.body), "Rate limited"
 
-      # Even after period change, previous error should keep the check skipped until success
+      # The next period must be able to observe recovery.
       travel 10.minutes
-      travel_to Time.utc(2025, 1, 1, 0, 5, 0)
       get "/"
-      # Still rate limited due to previous error persistence
-      assert_includes text_content(last_response.body), "Rate limited"
+      assert_equal 200, last_response.status
+      assert_equal 2, attempts
+      refute_includes text_content(last_response.body), "Rate limited"
     end
   end
 

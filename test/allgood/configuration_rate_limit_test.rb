@@ -6,6 +6,7 @@ class ConfigurationRateLimitTest < Minitest::Test
   def setup
     Allgood.instance_variable_set(:@configuration, nil)
     @config = Allgood.configuration
+    Allgood::CacheStore.instance.send(:initialize)
   end
 
   def test_parse_run_frequency_valid_day
@@ -52,15 +53,16 @@ class ConfigurationRateLimitTest < Minitest::Test
   def test_should_run_check_sets_skip_reason_and_retains_last_result
     check = { name: "limited", block: proc {}, status: :active, rate: { max_runs: 1, period: "hour" } }
     assert @config.should_run_check?(check)
-    # write last result success to cache to be used by controller
-    Allgood::CacheStore.instance.write("allgood:last_result:limited", { success: true, message: "ok", time: Time.current })
+    check[:window].record(success: true, message: "ok")
     refute @config.should_run_check?(check)
     assert_match(/Rate limited/, check[:skip_reason])
+    assert_equal "ok", check[:window].last_result[:message]
   end
 
   def test_should_run_check_waits_until_next_period_after_error
     check = { name: "API", block: proc {}, status: :active, rate: { max_runs: 5, period: "hour" } }
-    Allgood::CacheStore.instance.write("allgood:error:api", "Error: boom")
+    assert @config.should_run_check?(check)
+    check[:window].record(success: false, message: "Error: boom")
     refute @config.should_run_check?(check)
     assert_match(/Waiting until/, check[:skip_reason])
   end
